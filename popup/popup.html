@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+  <title>Learning Mode</title>
+</head>
+<body>
+  <div class="header">
+    <img src="../assets/icon48.png" width="24" height="24" alt="Icon">
+    <h2>Learning Mode</h2>
+  </div>
+  
+  <div class="toggle-container">
+    <label class="switch">
+      <input type="checkbox" id="mode-toggle">
+      <span class="slider round"></span>
+    </label>
+    <span id="mode-status">Disabled</span>
+  </div>
+
+  <div class="stats-container">
+    <div class="stat-box">
+      <div class="stat-value" id="stat-videos">0</div>
+      <div class="stat-label">Videos<br>Completed</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-time">0m</div>
+      <div class="stat-label">Focus Time<br>Today</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-bookmarks">0</div>
+      <div class="stat-label">Bookmarks<br>Created</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="options-btn" class="btn">Settings (API Key)</button>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
