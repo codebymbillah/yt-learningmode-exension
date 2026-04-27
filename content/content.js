@@ -46,7 +46,7 @@
 
   // ─── DISTRACTION BLOCKER ─────────────────────────────────────────────────────
 
-  const BLOCK_PATHS = ['/', '/shorts', '/feed/trending', '/feed/explore', '/feed/subscriptions'];
+  const BLOCK_PATHS = ['/shorts', '/feed/trending', '/feed/explore', '/feed/subscriptions'];
 
   function shouldBlockPage() {
     const path = window.location.pathname;
@@ -564,16 +564,21 @@
     isEnabled = true;
     if (shouldBlockPage()) {
       blockPage();
+      stopHideObserver();
     } else {
       unblockPage();
-      startHideObserver();
       const videoId = getVideoId();
       if (window.location.pathname === '/watch' && videoId) {
+        startHideObserver();
         if (videoId !== currentVideoId) {
           currentVideoId = videoId;
           removeWorkspace();
         }
         tryInjectWorkspace(videoId);
+      } else {
+        stopHideObserver();
+        removeWorkspace();
+        currentVideoId = null;
       }
     }
   }
@@ -591,16 +596,21 @@
     unblockPage();
     if (shouldBlockPage()) {
       blockPage();
+      stopHideObserver();
+      removeWorkspace();
+      currentVideoId = null;
       return;
     }
     const videoId = getVideoId();
     if (window.location.pathname === '/watch' && videoId) {
+      startHideObserver();
       if (videoId !== currentVideoId) {
         currentVideoId = videoId;
         removeWorkspace();
       }
       tryInjectWorkspace(videoId);
     } else {
+      stopHideObserver();
       removeWorkspace();
       currentVideoId = null;
     }
