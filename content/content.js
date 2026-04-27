@@ -223,11 +223,14 @@
         <div class="lm-row">
           <textarea id="lm-note-input" class="lm-textarea" placeholder="Write a note while watching..."></textarea>
         </div>
-        <div class="lm-row">
-          <button id="lm-save-note" class="lm-btn">Save Note</button>
-          <span class="lm-hint">Timestamp will be auto-attached</span>
+        <div class="lm-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <button id="lm-save-note" class="lm-btn">Save Note</button>
+            <span class="lm-hint" style="margin-left:4px;font-size:10px;color:#aaa;">Auto TS</span>
+          </div>
+          ${notes.length > 0 ? '<button id="lm-export-notes" class="lm-btn lm-btn-sec" style="background:#2e7d32;color:#fff;padding:6px 10px;font-size:12px;">💾 Export .md</button>' : ''}
         </div>
-        <div id="lm-notes-list" class="lm-list">
+        <div id="lm-notes-list" class="lm-list" style="margin-top:12px;">
           ${notes.length === 0
             ? '<div class="lm-empty">No notes yet for this video.</div>'
             : notes.map(n => `
@@ -250,6 +253,30 @@
         input.value = '';
         render();
       });
+
+      if (notes.length > 0) {
+        container.querySelector('#lm-export-notes').addEventListener('click', () => {
+          const metaTitle = 
+            document.querySelector('h1.ytd-watch-metadata yt-formatted-string')?.textContent?.trim() ||
+            document.title.replace(/ - YouTube$/, '').trim() || 'YouTube_Notes';
+          
+          let content = `# 📝 YouTube Learning Notes\n\n`;
+          content += `**Video:** ${metaTitle}\n`;
+          content += `**URL:** ${window.location.href}\n\n---\n\n`;
+
+          notes.forEach(n => {
+            content += `- **[${formatTime(n.ts)}]** ${n.text}\n`;
+          });
+
+          const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${metaTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_notes.md`;
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+      }
 
       container.querySelectorAll('.lm-time').forEach(el =>
         el.addEventListener('click', () => seekTo(parseFloat(el.dataset.t))));
