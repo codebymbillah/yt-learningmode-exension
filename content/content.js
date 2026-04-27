@@ -329,10 +329,14 @@
       '<div class="lm-row" style="flex-wrap:wrap;gap:8px">' +
         '<button id="lm-ai-sum" class="lm-btn" style="flex:1">\uD83D\uDCC4 Summarize</button>' +
         '<button id="lm-ai-kp" class="lm-btn lm-btn-sec" style="flex:1">\uD83D\uDD11 Key Points</button>' +
+      '</div>' +
+      '<div class="lm-row" style="flex-wrap:wrap;gap:8px;margin-top:8px">' +
         '<button id="lm-ai-quiz" class="lm-btn lm-btn-sec" style="flex:1">\u2753 Quiz Me</button>' +
+        '<button id="lm-ai-mentor" class="lm-btn lm-btn-sec" style="flex:1;background:#8a2be2;color:#fff">\uD83E\uDD16 Next Step</button>' +
       '</div>' +
       '<div id="lm-transcript-status" style="font-size:12px;color:#555;margin-top:8px;min-height:18px"></div>' +
-      '<div id="lm-ai-out" class="lm-ai-out" style="display:none"></div>';
+      '<div id="lm-ai-out" class="lm-ai-out" style="display:none"></div>' +
+      '<div id="lm-mentor-card" style="display:none;margin-top:12px;padding:14px;background:#111;border:1px solid #8a2be2;border-radius:8px;"></div>';
 
     const out = container.querySelector('#lm-ai-out');
     const txStatus = container.querySelector('#lm-transcript-status');
@@ -453,10 +457,19 @@
           prompt = 'তুমি একজন বিশেষজ্ঞ শিক্ষার্থী সহকারী। ' + transcriptNote +
             '\n\n' + langInstruction +
             '\n\nএই ভিডিও থেকে সবচেয়ে গুরুত্বপূর্ণ ৮টি শেখার পয়েন্ট বের করো। প্রতিটি পয়েন্ট একটি পূর্ণ বাক্যে লেখো — শুধু নাম নয়, ধারণাটি বুঝিয়ে দাও। নম্বর দিয়ে তালিকা করো।\n\n' + contextBlock;
-        } else {
+        } else if (type === 'quiz') {
           prompt = 'তুমি একজন বিশেষজ্ঞ শিক্ষক। ' + transcriptNote +
             '\n\n' + langInstruction +
             '\n\nএই ভিডিওর বিষয়বস্তুর উপর ৫টি বহু-নির্বাচনী প্রশ্ন তৈরি করো (MCQ)। প্রতিটি প্রশ্নে ৪টি অপশন (A-D) থাকবে এবং সঠিক উত্তর ✓ দিয়ে চিহ্নিত করো। প্রশ্নগুলো ভিডিওর নির্দিষ্ট বিষয়বস্তু থেকে হওয়া উচিত।\n\n' + contextBlock;
+        } else {
+          prompt = 'তুমি একজন দারুণ সাপোর্টিভ এবং আন্তরিক এআই মেন্টর (AI Mentor)। ' + transcriptNote +
+            '\n\n' + langInstruction +
+            '\n\nতোমার কাজ হলো শিক্ষার্থীকে একদম সহজ, সাবলীল ভাষায় একজন অভিজ্ঞ বড় ভাই বা বন্ধুর মতো গাইড করা। ভিডিওর বিষয়বস্তু দেখে পরবর্তী শেখার জন্য ২ থেকে ৩টি ভিন্ন আকর্ষণীয় অপশন বা পথ সাজেস্ট করো (যেমন: ১. ডিপ ডাইভ, ২. রিলেটেড কনসেপ্ট, ৩. প্রজেক্ট ইমপ্লিমেন্টেশন)। প্রতিটি অপশন কেন ভালো হবে, তা সংক্ষেপে বুঝিয়ে বলো।\n\n' +
+            'At the very end of your response, output exactly 2 or 3 options for the student to click on, strictly formatted as:\n' +
+            'OPTION_1: [Topic Name | English Search Query]\n' +
+            'OPTION_2: [Topic Name | English Search Query]\n' +
+            'OPTION_3: [Topic Name | English Search Query]\n' +
+            'Do not add any brackets or punctuation inside the Option output.\n\n' + contextBlock;
         }
 
         const response = await new Promise(resolve =>
@@ -468,19 +481,80 @@
           return;
         }
 
-        // Convert markdown to clean HTML (no double-spacing)
-        const lines = response.text.split('\n');
-        const htmlParts = lines.map(line => {
-          line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-          if (/^###\s/.test(line)) return '<h4 style="color:#3ea6ff;margin:10px 0 3px;font-size:13px">' + line.replace(/^###\s+/, '') + '</h4>';
-          if (/^##\s/.test(line)) return '<h3 style="color:#FF4444;margin:12px 0 4px;font-size:14px">' + line.replace(/^##\s+/, '') + '</h3>';
-          if (/^#\s/.test(line)) return '<h2 style="color:#FF0000;margin:14px 0 5px;font-size:15px">' + line.replace(/^#\s+/, '') + '</h2>';
-          if (/^\d+\.\s/.test(line)) return '<div style="margin:3px 0;padding-left:2px">' + line + '</div>';
-          if (/^[•\-\*]\s/.test(line)) return '<div style="margin:3px 0;padding-left:8px">• ' + line.replace(/^[•\-\*]\s+/, '') + '</div>';
-          if (line.trim() === '') return '';  // empty lines → nothing (no extra spacing)
-          return line;
-        });
-        out.innerHTML = htmlParts.filter(l => l !== null).join('<br>');
+        if (type === 'mentor') {
+          const options = [];
+          const lines = response.text.split('\n');
+          
+          lines.forEach(line => {
+            const match = line.match(/OPTION_\d+:\s*\[?([^\]\n]+)\]?/i);
+            if (match) {
+              const parts = match[1].split('|');
+              const topic = parts[0] ? parts[0].trim().replace(/^\[|\]$/g, '') : '';
+              const query = parts[1] ? parts[1].trim().replace(/^\[|\]$/g, '') : topic;
+              if (topic) options.push({ topic, query });
+            }
+          });
+
+          let cleanText = response.text.replace(/OPTION_\d+:.*$/gm, '').trim();
+
+          const mentorCard = container.querySelector('#lm-mentor-card');
+          mentorCard.style.display = 'block';
+
+          let optionsHtml = '';
+          if (options.length > 0) {
+            optionsHtml = '<div style="margin-top:14px;display:flex;flex-direction:column;gap:10px;">' +
+              options.map((opt) => `
+                <button class="lm-mentor-opt-btn lm-btn" data-query="${opt.query}" style="width:100%;background:#8a2be2;color:#fff;font-weight:bold;padding:12px;white-space:normal;line-height:1.4;text-align:center;word-wrap:break-word;">
+                  🚀 ${opt.topic}
+                </button>
+              `).join('') + 
+            '</div>';
+          } else {
+            optionsHtml = `<button id="lm-mentor-search" class="lm-btn" style="width:100%;background:#8a2be2;color:#fff;font-weight:bold;padding:11px 14px;white-space:normal;line-height:1.4;text-align:center;word-wrap:break-word;">🔍 Find next step on YouTube</button>`;
+          }
+
+          mentorCard.innerHTML = `
+            <div style="font-size:12px;color:#8a2be2;font-weight:700;margin-bottom:6px;">🤖 AI MENTOR GUIDANCE</div>
+            <div style="color:#ddd;margin-bottom:12px;font-size:13px;line-height:1.5;">${cleanText.replace(/\n/g, '<br>')}</div>
+            <div style="font-size:12px;color:#aaa;margin-top:15px;font-weight:bold;border-top:1px solid #333;padding-top:10px;text-align:center;">তুমি পরবর্তী কোন পথে যেতে চাও?</div>
+            ${optionsHtml}
+          `;
+
+          if (options.length > 0) {
+            mentorCard.querySelectorAll('.lm-mentor-opt-btn').forEach(btn => {
+              btn.addEventListener('click', () => {
+                const q = btn.getAttribute('data-query');
+                window.location.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+              });
+            });
+          } else {
+            const fallbackBtn = mentorCard.querySelector('#lm-mentor-search');
+            if (fallbackBtn) {
+              fallbackBtn.addEventListener('click', () => {
+                window.location.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(meta.title)}`;
+              });
+            }
+          }
+          
+          out.style.display = 'none';
+        } else {
+          const mentorCard = container.querySelector('#lm-mentor-card');
+          if (mentorCard) mentorCard.style.display = 'none';
+          
+          // Convert markdown to clean HTML (no double-spacing)
+          const lines = response.text.split('\n');
+          const htmlParts = lines.map(line => {
+            line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            if (/^###\s/.test(line)) return '<h4 style="color:#3ea6ff;margin:10px 0 3px;font-size:13px">' + line.replace(/^###\s+/, '') + '</h4>';
+            if (/^##\s/.test(line)) return '<h3 style="color:#FF4444;margin:12px 0 4px;font-size:14px">' + line.replace(/^##\s+/, '') + '</h3>';
+            if (/^#\s/.test(line)) return '<h2 style="color:#FF0000;margin:14px 0 5px;font-size:15px">' + line.replace(/^#\s+/, '') + '</h2>';
+            if (/^\d+\.\s/.test(line)) return '<div style="margin:3px 0;padding-left:2px">' + line + '</div>';
+            if (/^[•\-\*]\s/.test(line)) return '<div style="margin:3px 0;padding-left:8px">• ' + line.replace(/^[•\-\*]\s+/, '') + '</div>';
+            if (line.trim() === '') return '';
+            return line;
+          });
+          out.innerHTML = htmlParts.filter(l => l !== null).join('<br>');
+        }
       } catch (e) {
         out.innerHTML = '<span style="color:#FF0000">Error: ' + e.message + '</span>';
       }
@@ -489,6 +563,7 @@
     container.querySelector('#lm-ai-sum').addEventListener('click', () => run('summary'));
     container.querySelector('#lm-ai-kp').addEventListener('click', () => run('keypoints'));
     container.querySelector('#lm-ai-quiz').addEventListener('click', () => run('quiz'));
+    container.querySelector('#lm-ai-mentor').addEventListener('click', () => run('mentor'));
   }
 
   // ─── FOCUS TIMER ─────────────────────────────────────────────────────────────
